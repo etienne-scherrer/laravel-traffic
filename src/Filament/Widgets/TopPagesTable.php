@@ -33,9 +33,11 @@ class TopPagesTable extends TableWidget
             ->heading(__('traffic::traffic.top_pages'))
             ->records(fn (): array => $this->topPages())
             ->columns([
+                // Wrapping broke a path at every slash on a phone, where the table scrolls sideways anyway.
                 TextColumn::make('path')
                     ->label(__('traffic::traffic.page'))
-                    ->wrap(),
+                    ->limit(40)
+                    ->tooltip(fn (TextColumn $column, string $state): ?string => mb_strlen($state) > $column->getCharacterLimit() ? $state : null),
                 TextColumn::make('host')
                     ->label(__('traffic::traffic.host'))
                     ->visible(fn (): bool => $this->showsHosts()),

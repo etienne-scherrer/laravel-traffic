@@ -11,6 +11,7 @@ use EtienneScherrer\Traffic\Tests\Fixtures\PanelUser;
 use EtienneScherrer\Traffic\Tests\Fixtures\User;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -302,4 +303,18 @@ it('shows only whole numbers on the chart axis, starting at zero', function () {
 
     expect($options['scales']['y']['beginAtZero'])->toBeTrue()
         ->and($options['scales']['y']['ticks']['precision'])->toBe(0);
+});
+
+it('shortens a long path and keeps it whole in a tooltip', function () {
+    actingAs(panelUser(isAdmin: true));
+    Filament::setCurrentPanel('admin');
+
+    $long = '/'.str_repeat('abcdefghij/', 6);
+    trafficPage('2026-12-01', 'a.test', $long, 2, 1);
+    trafficPage('2026-12-01', 'a.test', '/kurz', 1, 1);
+
+    Livewire::test(TopPagesTable::class, ['pageFilters' => null])
+        ->assertTableColumnExists('path', fn (TextColumn $column): bool => ! $column->canWrap() && $column->getCharacterLimit() === 40)
+        ->assertTableColumnExists('path', fn (TextColumn $column): bool => $column->getTooltip($column->getState()) === $long, record: sha1('a.test|'.$long))
+        ->assertTableColumnExists('path', fn (TextColumn $column): bool => $column->getTooltip($column->getState()) === null, record: sha1('a.test|/kurz'));
 });
