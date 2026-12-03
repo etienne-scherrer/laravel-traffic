@@ -33,6 +33,9 @@ class Statistics extends Page
 
     protected string $view = 'traffic::filament.pages.statistics';
 
+    /** The longest period the page shows, ending today at the latest. */
+    public const int MAX_YEARS = 3;
+
     public static function canAccess(): bool
     {
         return TrafficPlugin::get()->isAuthorized(auth()->user());
@@ -78,7 +81,15 @@ class Statistics extends Page
         $from = static::parseDate($filters['from'] ?? null) ?? $defaultFrom;
         $until = static::parseDate($filters['until'] ?? null) ?? $defaultUntil;
 
-        return $from->isAfter($until) ? [$until, $from] : [$from, $until];
+        if ($from->isAfter($until)) {
+            [$from, $until] = [$until, $from];
+        }
+
+        // A year typed as 0002 into a live date input would otherwise build a series of 740,000 days.
+        $until = $until->min(Traffic::today()->startOfDay());
+        $from = $from->max($until->subYears(static::MAX_YEARS))->min($until);
+
+        return [$from, $until];
     }
 
     /**
@@ -155,16 +166,20 @@ class Statistics extends Page
     public function filtersForm(Schema $schema): Schema
     {
         [$from, $until] = static::defaultPeriod();
+        $today = Traffic::today()->startOfDay();
 
         return $schema
             ->columns(['default' => 2, 'md' => 4])
             ->components([
                 DatePicker::make('from')
                     ->label(__('traffic::traffic.from'))
-                    ->default($from->toDateString()),
+                    ->default($from->toDateString())
+                    ->minDate($today->subYears(static::MAX_YEARS)->toDateString())
+                    ->maxDate($today->toDateString()),
                 DatePicker::make('until')
                     ->label(__('traffic::traffic.until'))
-                    ->default($until->toDateString()),
+                    ->default($until->toDateString())
+                    ->maxDate($today->toDateString()),
                 Select::make('host')
                     ->label(__('traffic::traffic.host'))
                     ->placeholder(__('traffic::traffic.all_hosts'))

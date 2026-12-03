@@ -9,6 +9,7 @@ use EtienneScherrer\Traffic\Tests\Fixtures\LongerStatistics;
 use EtienneScherrer\Traffic\Tests\Fixtures\PanelUser;
 use EtienneScherrer\Traffic\Tests\Fixtures\User;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -175,6 +176,27 @@ it('falls back on bad filter values', function () {
             fn (CarbonImmutable $date): string => $date->toDateString(),
             Statistics::periodFrom(['from' => '2026-12-02', 'until' => '2026-11-20']),
         ))->toBe(['2026-11-20', '2026-12-02']);
+});
+
+it('bounds the period to three years ending today', function (array $filters, array $expected) {
+    $period = Statistics::periodFrom($filters);
+
+    expect(array_map(fn (CarbonImmutable $date): string => $date->toDateString(), $period))->toBe($expected);
+})->with([
+    'a year typed as 0002' => [['from' => '0002-01-01', 'until' => '2026-12-01'], ['2023-12-01', '2026-12-01']],
+    'an until in the future' => [['from' => '2026-11-01', 'until' => '2030-01-01'], ['2026-11-01', '2026-12-03']],
+    'both in the future' => [['from' => '2030-01-01', 'until' => '2030-02-01'], ['2026-12-03', '2026-12-03']],
+    'both far in the past' => [['from' => '0001-01-01', 'until' => '0005-06-01'], ['0002-06-01', '0005-06-01']],
+]);
+
+it('limits the date pickers to three years ending today', function () {
+    actingAs(panelUser(isAdmin: true));
+    Filament::setCurrentPanel('admin');
+
+    Livewire::test(Statistics::class)
+        ->assertFormFieldExists('from', 'filtersForm', fn (DatePicker $field): bool => $field->getMinDate() === '2023-12-03 00:00:00'
+            && $field->getMaxDate() === '2026-12-03 23:59:59')
+        ->assertFormFieldExists('until', 'filtersForm', fn (DatePicker $field): bool => $field->getMaxDate() === '2026-12-03 23:59:59');
 });
 
 it('uses a subclass page and its default period', function () {
