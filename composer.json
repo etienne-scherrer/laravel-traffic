@@ -1,0 +1,55 @@
+{
+    "name": "etienne-scherrer/laravel-traffic",
+    "description": "Cookie-free visitor statistics for Laravel apps.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "analytics", "statistics", "privacy", "cookie-free"],
+    "authors": [
+        { "name": "Etienne Scherrer" }
+    ],
+    "require": {
+        "php": "^8.5",
+        "laravel/framework": "^13.0"
+    },
+    "require-dev": {
+        "filament/filament": "^5.0",
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.0",
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0"
+    },
+    "suggest": {
+        "filament/filament": "Adds the traffic dashboard to a Filament panel (^5.0)."
+    },
+    "autoload": {
+        "psr-4": {
+            "EtienneScherrer\\Traffic\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "EtienneScherrer\\Traffic\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/pest",
+        "stan": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "lint": "vendor/bin/pint"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "EtienneScherrer\\Traffic\\TrafficServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

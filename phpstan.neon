@@ -1,0 +1,13 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 5
+    paths:
+        - config
+        - src
+        - tests
+    tmpDir: .phpunit.cache/phpstan
+
+    # Larastan resolves "the config directory" to the testbench skeleton's, not this package's.
+    noEnvCallsOutsideOfConfig: false
