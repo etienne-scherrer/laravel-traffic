@@ -2,6 +2,7 @@
 
 namespace EtienneScherrer\Traffic\Tests;
 
+use EtienneScherrer\Traffic\Traffic;
 use EtienneScherrer\Traffic\TrafficServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -22,5 +23,12 @@ abstract class TestCase extends Orchestra
         ]);
         $app['config']->set('cache.stores.traffic_array', ['driver' => 'array']);
         $app['config']->set('traffic.cache_store', 'traffic_array');
+    }
+
+    protected function tearDown(): void
+    {
+        Traffic::flush();
+
+        parent::tearDown();
     }
 }
