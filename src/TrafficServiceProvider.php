@@ -12,7 +12,8 @@ class TrafficServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/traffic.php', 'traffic');
 
-        // Counting runs on its own Redis database so a cache flush in the app never wipes the counters.
+        // The daily salt and the seen keys live on their own Redis database, so the optimize:clear of a deploy
+        // keeps them and nobody is counted twice that day. The counters themselves are in the database.
         if (config('database.redis.traffic') === null) {
             config(['database.redis.traffic' => array_merge(
                 config('database.redis.default', []),
@@ -40,8 +41,9 @@ class TrafficServiceProvider extends ServiceProvider
         ], 'traffic-config');
 
         if (config('traffic.enabled')) {
-            // The router alone is not enough: the HTTP kernel rebuilds the router's groups from its own on every request.
-            $this->app->make(Kernel::class)->appendMiddlewareToGroup('web', CountPageView::class);
+            // A group added to the router alone is overwritten when the kernel resolves and copies its own
+            // groups over. Waiting for that keeps artisan and queue workers from building an HTTP kernel.
+            $this->callAfterResolving(Kernel::class, fn (Kernel $kernel) => $kernel->appendMiddlewareToGroup('web', CountPageView::class));
         }
     }
 }
