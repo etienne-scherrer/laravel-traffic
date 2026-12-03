@@ -32,6 +32,8 @@ class TrafficServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'traffic');
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'traffic');
 
         $this->publishes([
             __DIR__.'/../config/traffic.php' => config_path('traffic.php'),
