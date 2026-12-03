@@ -292,3 +292,14 @@ it('uses a subclass page and its default period', function () {
 
     get('/admin/statistics')->assertOk()->assertSee('Statistik');
 });
+
+it('shows only whole numbers on the chart axis, starting at zero', function () {
+    actingAs(panelUser(isAdmin: true));
+    Filament::setCurrentPanel('admin');
+
+    $chart = Livewire::test(TrafficChart::class)->instance();
+    $options = (new ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+
+    expect($options['scales']['y']['beginAtZero'])->toBeTrue()
+        ->and($options['scales']['y']['ticks']['precision'])->toBe(0);
+});

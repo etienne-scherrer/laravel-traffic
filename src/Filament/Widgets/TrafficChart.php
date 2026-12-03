@@ -73,6 +73,23 @@ class TrafficChart extends ChartWidget
     }
 
     /**
+     * Views and visitors are counts, so the axis never shows a half visitor.
+     *
+     * @return array<string, mixed>
+     */
+    protected function getOptions(): array
+    {
+        return [
+            'scales' => [
+                'y' => [
+                    'beginAtZero' => true,
+                    'ticks' => ['precision' => 0],
+                ],
+            ],
+        ];
+    }
+
+    /**
      * Filament keeps its palette in OKLCH, which Chart.js cannot parse, so the panel's shade is handed over as RGB.
      */
     private static function shade(string $color, int $shade): ?string
