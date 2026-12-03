@@ -5,6 +5,7 @@ namespace EtienneScherrer\Traffic\Filament\Pages;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use EtienneScherrer\Traffic\Filament\TrafficPlugin;
+use EtienneScherrer\Traffic\Filament\Widgets\TopPagesTable;
 use EtienneScherrer\Traffic\Filament\Widgets\TrafficChart;
 use EtienneScherrer\Traffic\Traffic;
 use Filament\Forms\Components\DatePicker;
@@ -14,14 +15,14 @@ use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Collection;
 use Throwable;
 use UnitEnum;
 
 /**
  * Cookie-free visitor statistics. Apps extend it to add their own sections: override
- * defaultPeriod() for another starting period, and replace $view with one that includes
- * traffic::filament.partials.top-pages.
+ * defaultPeriod() for another starting period, and replace $view with one that renders
+ * getFiltersForm() and their sections. The chart and the top pages are header and footer
+ * widgets, so they stay on a replaced view.
  */
 class Statistics extends Page
 {
@@ -155,14 +156,6 @@ class Statistics extends Page
         return count($this->hosts()) > 1;
     }
 
-    /**
-     * @return Collection<int, object{host: string, path: string, views: int, visitors: int}>
-     */
-    public function topPages(): Collection
-    {
-        return Traffic::topPages(...$this->period(), host: $this->host());
-    }
-
     public function filtersForm(Schema $schema): Schema
     {
         [$from, $until] = static::defaultPeriod();
@@ -194,6 +187,16 @@ class Statistics extends Page
     }
 
     public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
+    }
+
+    protected function getFooterWidgets(): array
+    {
+        return [TopPagesTable::class];
+    }
+
+    public function getFooterWidgetsColumns(): int|array
     {
         return 1;
     }

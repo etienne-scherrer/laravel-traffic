@@ -3,6 +3,7 @@
 use Carbon\CarbonImmutable;
 use EtienneScherrer\Traffic\Filament\Pages\Statistics;
 use EtienneScherrer\Traffic\Filament\TrafficPlugin;
+use EtienneScherrer\Traffic\Filament\Widgets\TopPagesTable;
 use EtienneScherrer\Traffic\Filament\Widgets\TrafficChart;
 use EtienneScherrer\Traffic\Tests\Fixtures\AdminPanelProvider;
 use EtienneScherrer\Traffic\Tests\Fixtures\LongerStatistics;
@@ -14,6 +15,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -51,6 +53,20 @@ function trafficPage(string $date, string $host, string $path, int $views, int $
 {
     DB::table('traffic_days')->updateOrInsert(['date' => $date, 'host' => $host], ['views' => $views, 'visitors' => $visitors]);
     DB::table('traffic_pages')->insert(['date' => $date, 'host' => $host, 'path' => $path, 'views' => $views, 'visitors' => $visitors]);
+}
+
+/**
+ * @return list<array{path: string, views: int, visitors: int}>
+ */
+function topPageRows(Testable $table): array
+{
+    /** @var TopPagesTable $widget */
+    $widget = $table->instance();
+
+    return collect($widget->getTableRecords())
+        ->map(fn (array $row): array => ['path' => $row['path'], 'views' => $row['views'], 'visitors' => $row['visitors']])
+        ->values()
+        ->all();
 }
 
 function rebootWithPlugin(Closure $plugin): void
@@ -96,21 +112,49 @@ it('shows the page to nobody without authorize', function () {
     expect(Statistics::canAccess())->toBeFalse();
 });
 
+it('shows the top pages as a footer widget of the page', function () {
+    actingAs(panelUser(isAdmin: true));
+    Filament::setCurrentPanel('admin');
+
+    get('/admin/statistics')->assertOk()->assertSeeLivewire(TopPagesTable::class); // @phpstan-ignore method.notFound (a macro Livewire adds)
+
+    expect(TopPagesTable::canView())->toBeTrue();
+
+    actingAs(panelUser(isAdmin: false));
+
+    expect(TopPagesTable::canView())->toBeFalse();
+});
+
 it('lists the top pages of the period', function () {
+    actingAs(panelUser(isAdmin: true));
+    Filament::setCurrentPanel('admin');
+
     trafficPage('2026-12-01', 'a.test', '/', 6, 3);
     trafficPage('2026-12-02', 'a.test', '/kontakt', 10, 5);
     trafficPage('2026-12-03', 'a.test', '/alpha', 1, 1);
     trafficPage('2026-10-01', 'a.test', '/outside', 50, 5);
 
-    actingAs(panelUser(isAdmin: true));
+    $table = Livewire::test(TopPagesTable::class, ['pageFilters' => null]);
 
-    get('/admin/statistics')
-        ->assertOk()
-        ->assertSeeInOrder(['Meistbesuchte Seiten', 'Besucher (Summe pro Tag)', '>/kontakt</td>', '>/</td>', '>/alpha</td>'], false)
+    $table->assertSeeInOrder(['Meistbesuchte Seiten', 'Seite', 'Seitenaufrufe', 'Besucher (Summe pro Tag)', '/kontakt', '/alpha'])
         ->assertDontSee('/outside');
+
+    expect(topPageRows($table))->toBe([
+        ['path' => '/kontakt', 'views' => 10, 'visitors' => 5],
+        ['path' => '/', 'views' => 6, 'visitors' => 3],
+        ['path' => '/alpha', 'views' => 1, 'visitors' => 1],
+    ]);
 });
 
-it('shows the host picker only with more than one host', function () {
+it('says so when the period has no visits', function () {
+    actingAs(panelUser(isAdmin: true));
+    Filament::setCurrentPanel('admin');
+
+    Livewire::test(TopPagesTable::class, ['pageFilters' => null])
+        ->assertSee('In diesem Zeitraum noch keine Besuche.');
+});
+
+it('shows the host picker and the host column only with more than one host', function () {
     actingAs(panelUser(isAdmin: true));
     Filament::setCurrentPanel('admin');
 
@@ -119,12 +163,17 @@ it('shows the host picker only with more than one host', function () {
     Livewire::test(Statistics::class)
         ->assertFormFieldHidden('host', 'filtersForm')
         ->assertDontSee('a.test');
+    Livewire::test(TopPagesTable::class, ['pageFilters' => null])
+        ->assertTableColumnHidden('host');
 
     trafficPage('2026-12-02', 'b.test', '/b', 2, 1);
 
     Livewire::test(Statistics::class)
         ->assertFormFieldVisible('host', 'filtersForm')
         ->assertSee(['Website', 'a.test', 'b.test']);
+    Livewire::test(TopPagesTable::class, ['pageFilters' => null])
+        ->assertTableColumnVisible('host')
+        ->assertSee(['a.test', 'b.test']);
 });
 
 it('filters the top pages by a known host and ignores an unknown one', function () {
@@ -145,12 +194,17 @@ it('filters the top pages by a known host and ignores an unknown one', function 
     $page = Livewire::test(Statistics::class)->set('filters.host', 'b.test');
 
     expect($host($page))->toBe('b.test');
-    $page->assertSee('/only-b')->assertDontSee('/only-a');
+
+    Livewire::test(TopPagesTable::class, ['pageFilters' => ['host' => 'b.test']])
+        ->assertSee('/only-b')
+        ->assertDontSee('/only-a');
 
     $page->set('filters.host', 'evil.test');
 
     expect($host($page))->toBeNull();
-    $page->assertSee(['/only-a', '/only-b']);
+
+    Livewire::test(TopPagesTable::class, ['pageFilters' => ['host' => 'evil.test']])
+        ->assertSee(['/only-a', '/only-b']);
 });
 
 it('falls back on bad filter values', function () {
