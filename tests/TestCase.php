@@ -17,23 +17,19 @@ abstract class TestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
+        $app['config']->set('database.connections.testing', $this->usesRealDatabase() ? [
+            'driver' => getenv('TRAFFIC_TEST_DB_CONNECTION'),
+            'host' => getenv('TRAFFIC_TEST_DB_HOST'),
+            'port' => getenv('TRAFFIC_TEST_DB_PORT') ?: null,
+            'database' => getenv('TRAFFIC_TEST_DB_DATABASE'),
+            'username' => getenv('TRAFFIC_TEST_DB_USERNAME'),
+            'password' => getenv('TRAFFIC_TEST_DB_PASSWORD'),
+            'prefix' => '',
+        ] : [
             'driver' => 'sqlite',
             'database' => ':memory:',
             'prefix' => '',
         ]);
-        // Lets the migrations run once against the production database engine (MariaDB), outside CI.
-        if (getenv('DB_CONNECTION')) {
-            $app['config']->set('database.default', 'testing');
-            $app['config']->set('database.connections.testing', [
-                'driver' => getenv('DB_CONNECTION'),
-                'host' => getenv('DB_HOST'),
-                'database' => getenv('DB_DATABASE'),
-                'username' => getenv('DB_USERNAME'),
-                'password' => getenv('DB_PASSWORD'),
-                'prefix' => '',
-            ]);
-        }
         $app['config']->set('cache.stores.traffic_array', ['driver' => 'array']);
         $app['config']->set('traffic.cache_store', 'traffic_array');
     }
@@ -43,9 +39,15 @@ abstract class TestCase extends Orchestra
         parent::setUp();
 
         // A real database keeps its tables between tests, unlike the in-memory SQLite default.
-        if (getenv('DB_CONNECTION')) {
+        if ($this->usesRealDatabase()) {
             Schema::dropAllTables();
         }
+    }
+
+    // Only the package-specific variables opt in, so the app containers' own DB_* never reach this.
+    private function usesRealDatabase(): bool
+    {
+        return (bool) getenv('TRAFFIC_TEST_DB_CONNECTION');
     }
 
     protected function tearDown(): void
