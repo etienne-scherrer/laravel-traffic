@@ -13,6 +13,7 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Features\SupportTesting\Testable;
@@ -110,6 +111,23 @@ it('shows the page to nobody without authorize', function () {
         ->assertForbidden();
 
     expect(Statistics::canAccess())->toBeFalse();
+});
+
+it('asks the panel guard for the user, not the default guard', function () {
+    config([
+        'auth.guards.panel' => ['driver' => 'session', 'provider' => 'panel_users'],
+        'auth.providers.panel_users' => ['driver' => 'eloquent', 'model' => PanelUser::class],
+    ]);
+    Filament::setCurrentPanel('admin');
+    Filament::getCurrentPanel()->authGuard('panel');
+
+    // actingAs() would make the panel guard the default one too.
+    Auth::guard('panel')->setUser(panelUser(isAdmin: true));
+
+    expect(auth()->user())->toBeNull()
+        ->and(Statistics::canAccess())->toBeTrue()
+        ->and(TrafficChart::canView())->toBeTrue()
+        ->and(TopPagesTable::canView())->toBeTrue();
 });
 
 it('shows the top pages as a footer widget of the page', function () {

@@ -8,6 +8,7 @@ use EtienneScherrer\Traffic\Filament\TrafficPlugin;
 use EtienneScherrer\Traffic\Filament\Widgets\TopPagesTable;
 use EtienneScherrer\Traffic\Filament\Widgets\TrafficChart;
 use EtienneScherrer\Traffic\Traffic;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -39,7 +40,7 @@ class Statistics extends Page
 
     public static function canAccess(): bool
     {
-        return TrafficPlugin::get()->isAuthorized(auth()->user());
+        return TrafficPlugin::get()->isAuthorized(Filament::auth()->user());
     }
 
     public static function getNavigationLabel(): string

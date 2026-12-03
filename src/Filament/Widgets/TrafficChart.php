@@ -5,6 +5,7 @@ namespace EtienneScherrer\Traffic\Filament\Widgets;
 use Carbon\CarbonImmutable;
 use EtienneScherrer\Traffic\Filament\TrafficPlugin;
 use EtienneScherrer\Traffic\Traffic;
+use Filament\Facades\Filament;
 use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentColor;
 use Filament\Widgets\ChartWidget;
@@ -26,7 +27,7 @@ class TrafficChart extends ChartWidget
 
     public static function canView(): bool
     {
-        return TrafficPlugin::get()->isAuthorized(auth()->user());
+        return TrafficPlugin::get()->isAuthorized(Filament::auth()->user());
     }
 
     public function getHeading(): string
