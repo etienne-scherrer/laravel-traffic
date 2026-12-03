@@ -1,8 +1,11 @@
 <?php
 
+use EtienneScherrer\Traffic\Filament\TrafficPlugin;
 use EtienneScherrer\Traffic\Http\CountPageView;
 use EtienneScherrer\Traffic\TrafficServiceProvider;
+use Filament\Panel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\View\FileViewFinder;
 
 it('merges the default config', function () {
     expect(config('traffic.timezone'))->toBe('Europe/Zurich')
@@ -37,4 +40,22 @@ it('adds the counter to a kernel resolved before the provider boots', function (
     (new TrafficServiceProvider(app()))->boot();
 
     expect($kernel->getMiddlewareGroups()['web'])->toBe([CountPageView::class]);
+});
+
+it('leaves its views to the filament plugin, so an app without filament can still cache its views', function () {
+    $finder = new FileViewFinder(app('files'), []);
+    app('view')->setFinder($finder);
+
+    (new TrafficServiceProvider(app()))->boot();
+
+    expect($finder->getHints())->not->toHaveKey('traffic');
+});
+
+it('registers its views with the filament plugin', function () {
+    $finder = new FileViewFinder(app('files'), []);
+    app('view')->setFinder($finder);
+
+    TrafficPlugin::make()->register(Panel::make()->id('statistics'));
+
+    expect($finder->find('traffic::filament.pages.statistics'))->toEndWith('resources/views/filament/pages/statistics.blade.php');
 });

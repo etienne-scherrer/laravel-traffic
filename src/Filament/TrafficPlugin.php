@@ -7,6 +7,7 @@ use EtienneScherrer\Traffic\Filament\Pages\Statistics;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\View\Factory;
 use UnitEnum;
 
 class TrafficPlugin implements Plugin
@@ -36,6 +37,15 @@ class TrafficPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
+        // Here and not in the service provider: the views need Filament, and an app without it
+        // would fail on them when the deploy caches every registered view
+        $addViews = fn (Factory $view) => $view->addNamespace('traffic', __DIR__.'/../../resources/views');
+        app()->afterResolving('view', $addViews);
+
+        if (app()->resolved('view')) {
+            $addViews(app('view'));
+        }
+
         $panel->pages([$this->getPage()]);
     }
 
