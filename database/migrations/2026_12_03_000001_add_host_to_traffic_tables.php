@@ -27,6 +27,10 @@ return new class extends Migration
             DB::table($name)->update(['host' => $host]);
         }
 
+        // Old code may still write rows without a host between the fill above and the NOT NULL change.
+        DB::table('traffic_days')->whereNull('host')->update(['host' => $host]);
+        DB::table('traffic_pages')->whereNull('host')->update(['host' => $host]);
+
         Schema::table('traffic_days', function (Blueprint $table) {
             $table->string('host', 255)->nullable(false)->change();
             $table->dropUnique('traffic_days_date_unique');

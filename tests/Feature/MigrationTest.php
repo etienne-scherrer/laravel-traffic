@@ -63,6 +63,22 @@ it('falls back to localhost when app.url has no host', function () {
     expect(DB::table('traffic_days')->value('host'))->toBe('localhost');
 });
 
+it('leaves tables that already exist untouched when the first migration runs', function () {
+    Schema::create('traffic_days', function ($table) {
+        $table->id();
+        $table->date('date')->unique();
+        $table->unsignedInteger('views')->default(0);
+        $table->unsignedInteger('visitors')->default(0);
+        $table->timestamps();
+    });
+    DB::table('traffic_days')->insert(['date' => '2026-11-30', 'views' => 4, 'visitors' => 2]);
+
+    artisan('migrate', ['--path' => firstMigrationPath(), '--realpath' => true])->assertSuccessful();
+
+    expect(DB::table('traffic_days')->count())->toBe(1)
+        ->and(Schema::hasTable('traffic_pages'))->toBeTrue();
+});
+
 it('rolls the host migration back to the old unique keys', function () {
     artisan('migrate')->assertSuccessful();
     artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
