@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -88,4 +89,26 @@ it('rolls the host migration back to the old unique keys', function () {
     $insert = fn () => DB::table('traffic_days')->insert(['date' => '2026-12-01', 'views' => 1, 'visitors' => 1]);
     $insert();
     expect($insert)->toThrow(UniqueConstraintViolationException::class);
+});
+
+it('reruns the host migration after the old unique key was already dropped', function () {
+    artisan('migrate', ['--path' => firstMigrationPath(), '--realpath' => true])->assertSuccessful();
+
+    Schema::table('traffic_days', fn (Blueprint $table) => $table->dropUnique('traffic_days_date_unique'));
+
+    artisan('migrate')->assertSuccessful();
+
+    expect(Schema::hasIndex('traffic_days', ['date', 'host'], 'unique'))->toBeTrue()
+        ->and(Schema::hasIndex('traffic_pages', ['date', 'host', 'path'], 'unique'))->toBeTrue();
+});
+
+it('reruns the host migration after it already completed', function () {
+    artisan('migrate')->assertSuccessful();
+
+    DB::table('migrations')->where('migration', '2026_12_03_000001_add_host_to_traffic_tables')->delete();
+
+    artisan('migrate')->assertSuccessful();
+
+    expect(Schema::hasIndex('traffic_days', ['date', 'host'], 'unique'))->toBeTrue()
+        ->and(Schema::hasIndex('traffic_days', 'traffic_days_date_unique'))->toBeFalse();
 });

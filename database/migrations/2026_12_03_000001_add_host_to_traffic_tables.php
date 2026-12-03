@@ -31,17 +31,28 @@ return new class extends Migration
         DB::table('traffic_days')->whereNull('host')->update(['host' => $host]);
         DB::table('traffic_pages')->whereNull('host')->update(['host' => $host]);
 
-        Schema::table('traffic_days', function (Blueprint $table) {
-            $table->string('host', 255)->nullable(false)->change();
-            $table->dropUnique('traffic_days_date_unique');
-            $table->unique(['date', 'host']);
-        });
+        $keys = [
+            'traffic_days' => ['traffic_days_date_unique', ['date', 'host']],
+            'traffic_pages' => ['traffic_pages_date_path_unique', ['date', 'host', 'path']],
+        ];
 
-        Schema::table('traffic_pages', function (Blueprint $table) {
-            $table->string('host', 255)->nullable(false)->change();
-            $table->dropUnique('traffic_pages_date_path_unique');
-            $table->unique(['date', 'host', 'path']);
-        });
+        // MariaDB commits each schema change on its own, so a failed run can leave a key dropped or added and the rerun must skip it.
+        foreach ($keys as $name => [$oldKey, $newKey]) {
+            $dropsOldKey = Schema::hasIndex($name, $oldKey);
+            $addsNewKey = ! Schema::hasIndex($name, $newKey, 'unique');
+
+            Schema::table($name, function (Blueprint $table) use ($oldKey, $newKey, $dropsOldKey, $addsNewKey) {
+                $table->string('host', 255)->nullable(false)->change();
+
+                if ($dropsOldKey) {
+                    $table->dropUnique($oldKey);
+                }
+
+                if ($addsNewKey) {
+                    $table->unique($newKey);
+                }
+            });
+        }
     }
 
     public function down(): void
