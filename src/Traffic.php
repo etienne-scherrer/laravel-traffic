@@ -6,7 +6,9 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class Traffic
 {
@@ -62,5 +64,77 @@ class Traffic
         );
 
         return hash('sha256', $salt.'|'.$request->ip().'|'.$request->userAgent());
+    }
+
+    /**
+     * @return Collection<string, object{views: int, visitors: int}>
+     */
+    public static function days(CarbonImmutable $from, CarbonImmutable $until, ?string $host = null): Collection
+    {
+        $totals = DB::table('traffic_days')
+            ->selectRaw('date, SUM(views) as views, SUM(visitors) as visitors')
+            ->where('date', '>=', $from->toDateString())
+            ->where('date', '<', $until->addDay()->toDateString())
+            ->when($host !== null, fn ($query) => $query->where('host', $host))
+            ->groupBy('date')
+            ->get()
+            ->keyBy('date');
+
+        $days = collect();
+
+        for ($date = $from; $date->lte($until); $date = $date->addDay()) {
+            $key = $date->toDateString();
+            $row = $totals->get($key);
+
+            $days[$key] = (object) [
+                'views' => (int) ($row->views ?? 0),
+                'visitors' => (int) ($row->visitors ?? 0),
+            ];
+        }
+
+        return $days;
+    }
+
+    /**
+     * @return Collection<int, object{host: string, path: string, views: int, visitors: int}>
+     */
+    public static function topPages(CarbonImmutable $from, CarbonImmutable $until, ?string $host = null, int $limit = 10): Collection
+    {
+        /** @var Collection<int, object{host: string, path: string, views: int, visitors: int}> $pages */
+        $pages = DB::table('traffic_pages')
+            ->selectRaw('host, path, SUM(views) as views, SUM(visitors) as visitors')
+            ->where('date', '>=', $from->toDateString())
+            ->where('date', '<', $until->addDay()->toDateString())
+            ->when($host !== null, fn ($query) => $query->where('host', $host))
+            ->groupBy('host', 'path')
+            ->orderByDesc('views')
+            ->orderBy('path')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): object => (object) [
+                'host' => (string) $row->host,
+                'path' => (string) $row->path,
+                'views' => (int) $row->views,
+                'visitors' => (int) $row->visitors,
+            ])
+            ->values();
+
+        return $pages;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function hosts(CarbonImmutable $from, CarbonImmutable $until): array
+    {
+        return DB::table('traffic_days')
+            ->where('date', '>=', $from->toDateString())
+            ->where('date', '<', $until->addDay()->toDateString())
+            ->distinct()
+            ->orderBy('host')
+            ->pluck('host')
+            ->map(fn ($host): string => (string) $host)
+            ->values()
+            ->all();
     }
 }
