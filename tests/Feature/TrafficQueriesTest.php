@@ -65,3 +65,13 @@ it('lists the hosts with rows in the period, sorted', function () {
     expect(Traffic::hosts(Carbon::parse('2026-12-01')->toImmutable(), Carbon::parse('2026-12-03')->toImmutable()))
         ->toBe(['a.test', 'b.test']);
 });
+
+it('keeps the last day when the bounds carry a time', function () {
+    $from = Carbon::parse('2026-12-01 15:00', 'Europe/Zurich')->toImmutable();
+    $until = Carbon::parse('2026-12-03 10:00', 'Europe/Zurich')->toImmutable();
+
+    $days = Traffic::days($from, $until);
+
+    expect($days->keys()->all())->toBe(['2026-12-01', '2026-12-02', '2026-12-03'])
+        ->and($days['2026-12-03']->views)->toBe(7);
+});

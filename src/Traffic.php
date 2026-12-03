@@ -71,6 +71,8 @@ class Traffic
      */
     public static function days(CarbonImmutable $from, CarbonImmutable $until, ?string $host = null): Collection
     {
+        [$from, $until] = static::wholeDays($from, $until);
+
         $totals = DB::table('traffic_days')
             ->selectRaw('date, SUM(views) as views, SUM(visitors) as visitors')
             ->where('date', '>=', $from->toDateString())
@@ -100,8 +102,10 @@ class Traffic
      */
     public static function topPages(CarbonImmutable $from, CarbonImmutable $until, ?string $host = null, int $limit = 10): Collection
     {
-        /** @var Collection<int, object{host: string, path: string, views: int, visitors: int}> $pages */
-        $pages = DB::table('traffic_pages')
+        [$from, $until] = static::wholeDays($from, $until);
+
+        /** @phpstan-ignore return.type (the cast yields object&stdClass, which Collection's invariance rejects) */
+        return DB::table('traffic_pages')
             ->selectRaw('host, path, SUM(views) as views, SUM(visitors) as visitors')
             ->where('date', '>=', $from->toDateString())
             ->where('date', '<', $until->addDay()->toDateString())
@@ -109,6 +113,7 @@ class Traffic
             ->groupBy('host', 'path')
             ->orderByDesc('views')
             ->orderBy('path')
+            ->orderBy('host')
             ->limit($limit)
             ->get()
             ->map(fn (object $row): object => (object) [
@@ -118,8 +123,6 @@ class Traffic
                 'visitors' => (int) $row->visitors,
             ])
             ->values();
-
-        return $pages;
     }
 
     /**
@@ -127,6 +130,8 @@ class Traffic
      */
     public static function hosts(CarbonImmutable $from, CarbonImmutable $until): array
     {
+        [$from, $until] = static::wholeDays($from, $until);
+
         return DB::table('traffic_days')
             ->where('date', '>=', $from->toDateString())
             ->where('date', '<', $until->addDay()->toDateString())
@@ -136,5 +141,17 @@ class Traffic
             ->map(fn ($host): string => (string) $host)
             ->values()
             ->all();
+    }
+
+    /**
+     * Dates are stored in the configured timezone, so the bounds are read in it too.
+     *
+     * @return array{CarbonImmutable, CarbonImmutable}
+     */
+    protected static function wholeDays(CarbonImmutable $from, CarbonImmutable $until): array
+    {
+        $timezone = config('traffic.timezone');
+
+        return [$from->setTimezone($timezone)->startOfDay(), $until->setTimezone($timezone)->startOfDay()];
     }
 }
