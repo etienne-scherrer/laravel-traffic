@@ -5,6 +5,7 @@ use EtienneScherrer\Traffic\Tests\Fixtures\ThrowingStore;
 use EtienneScherrer\Traffic\Tests\Fixtures\User;
 use EtienneScherrer\Traffic\Traffic;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -16,8 +17,8 @@ use Illuminate\Support\Facades\Schema;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\get;
-use function Pest\Laravel\post;
 use function Pest\Laravel\withHeaders;
+use function Pest\Laravel\withoutMiddleware;
 use function Pest\Laravel\withServerVariables;
 
 beforeEach(function () {
@@ -103,9 +104,15 @@ it('does not count a signed in user', function () {
     expect(countedRows())->toBe(0);
 });
 
-it('does not count errors, JSON or posts', function () {
+it('does not count JSON', function () {
     get('/json')->assertOk();
-    post('/kontakt/senden');
+
+    expect(countedRows())->toBe(0);
+});
+
+it('does not count a post', function () {
+    // Without the forgery check the post answers 200, so only the method rule can reject it.
+    withoutMiddleware(PreventRequestForgery::class)->post('/kontakt/senden')->assertOk();
 
     expect(countedRows())->toBe(0);
 });
