@@ -16,6 +16,8 @@ abstract class TestCase extends Orchestra
 
     protected function defineEnvironment($app): void
     {
+        $app['config']->set('app.cipher', 'AES-256-CBC');
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('database.default', 'testing');
         $app['config']->set('database.connections.testing', $this->usesRealDatabase() ? [
             'driver' => getenv('TRAFFIC_TEST_DB_CONNECTION'),
@@ -48,6 +50,11 @@ abstract class TestCase extends Orchestra
     private function usesRealDatabase(): bool
     {
         return (bool) getenv('TRAFFIC_TEST_DB_CONNECTION');
+    }
+
+    public function rebootApplication(): void
+    {
+        $this->refreshApplication();
     }
 
     protected function tearDown(): void
