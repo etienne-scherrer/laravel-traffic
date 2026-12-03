@@ -1,0 +1,5 @@
+/vendor/
+/.superpowers/
+/docs/superpowers/
+.phpunit.cache/
+composer.lock
