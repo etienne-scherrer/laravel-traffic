@@ -32,3 +32,22 @@ it('treats an extra bot from config as a bot', function () {
 
     expect(BotUserAgent::matches($userAgent))->toBeTrue();
 });
+
+it('ignores empty extra bot entries', function (array $extraBots) {
+    config(['traffic.extra_bots' => $extraBots]);
+
+    expect(BotUserAgent::matches('Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0'))->toBeFalse();
+})->with([
+    'empty string' => [['']],
+    'whitespace' => [[' ']],
+    'mixed' => [['', ' ', 'UptimeKuma']],
+]);
+
+it('matches an extra bot with regex metacharacters literally', function () {
+    config(['traffic.extra_bots' => ['Probe (v1.0)+', '.']]);
+
+    expect(BotUserAgent::matches('Mozilla Probe (v1.0)+ Safari'))->toBeTrue()
+        ->and(BotUserAgent::matches('Mozilla Firefox'))->toBeFalse()
+        ->and(BotUserAgent::matches('Mozilla Probe (v1x0)+ Safari'))->toBeFalse()
+        ->and(BotUserAgent::matches('Mozilla Firefox.'))->toBeTrue();
+});

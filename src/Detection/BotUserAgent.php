@@ -20,7 +20,10 @@ class BotUserAgent
 
         $extra = array_map(
             fn (string $bot): string => preg_quote($bot, '/'),
-            array_filter((array) config('traffic.extra_bots', []), is_string(...)),
+            array_filter(
+                (array) config('traffic.extra_bots', []),
+                fn (mixed $bot): bool => is_string($bot) && trim($bot) !== '',
+            ),
         );
 
         $pattern = '/bot|crawl|spider|slurp|blackbox|curl|wget|python|go-http|java\/|okhttp|axios|node-fetch|libwww|headless|preview|facebookexternalhit|scan|gpt|claude|perplexity|ahrefs|semrush'
