@@ -22,3 +22,38 @@ jobs:
       - run: composer stan
 
       - run: vendor/bin/pint --test
+
+  mariadb:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:12.3.2
+        env:
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: traffic
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      TRAFFIC_TEST_DB_CONNECTION: mariadb
+      TRAFFIC_TEST_DB_HOST: 127.0.0.1
+      TRAFFIC_TEST_DB_PORT: 3306
+      TRAFFIC_TEST_DB_DATABASE: traffic
+      TRAFFIC_TEST_DB_USERNAME: root
+      TRAFFIC_TEST_DB_PASSWORD: secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql
+          coverage: none
+
+      - run: composer install --no-interaction --prefer-dist
+
+      - run: composer test

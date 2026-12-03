@@ -98,6 +98,10 @@ abstract class TestCase extends Orchestra
     public function rebootApplication(): void
     {
         $this->refreshApplication();
+
+        if ($this->usesRealDatabase()) {
+            Schema::dropAllTables();
+        }
     }
 
     protected function tearDown(): void
